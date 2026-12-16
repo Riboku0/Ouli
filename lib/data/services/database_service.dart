@@ -94,8 +94,10 @@ class DatabaseService {
     required String fileType,
     required DateTime dateAdded,
     String origin = 'library',
+    String? category,
+    DatabaseExecutor? transaction,
   }) async {
-    final db = await _open();
+    final db = transaction ?? await _open();
 
     return db.insert('lectures', {
       'name': name,
@@ -103,6 +105,7 @@ class DatabaseService {
       'fileType': fileType,
       'dateAdded': dateAdded.toIso8601String(),
       'origin': origin,
+      'category': category,
     });
   }
 
@@ -148,8 +151,9 @@ class DatabaseService {
     required String name,
     String? icon,
     String? coverPath,
+    DatabaseExecutor? transaction,
   }) async {
-    final db = await _open();
+    final db = transaction ?? await _open();
     return db.insert('subjects', {
       'name': name,
       'color': 0,
@@ -204,6 +208,57 @@ class DatabaseService {
           conflictAlgorithm: ConflictAlgorithm.ignore,
         );
       }
+    });
+  }
+
+  Future<int> insertPdfChapter({
+    required String name,
+    required String filePath,
+    required DateTime dateAdded,
+    int? subjectId,
+    String? subjectName,
+    String? icon,
+    String? coverPath,
+  }) async {
+    final db = await _open();
+    return db.transaction((txn) async {
+      final target =
+          subjectId ??
+          await insertSubject(
+            name: subjectName!,
+            icon: icon,
+            coverPath: coverPath,
+            transaction: txn,
+          );
+      if (subjectId != null) {
+        final rows = await txn.query(
+          'subjects',
+          columns: ['id'],
+          where: 'id = ?',
+          whereArgs: [target],
+          limit: 1,
+        );
+        if (rows.isEmpty) throw StateError('Subject no longer exists');
+      }
+      final order = await txn.rawQuery(
+        'SELECT MAX(sortOrder) AS lastOrder FROM chapters WHERE subjectId = ?',
+        [target],
+      );
+      final lecture = await insertLecture(
+        name: name,
+        filePath: filePath,
+        fileType: 'pdf',
+        dateAdded: dateAdded,
+        origin: 'study',
+        transaction: txn,
+      );
+      await txn.insert('chapters', {
+        'subjectId': target,
+        'lectureId': lecture,
+        'sortOrder': ((order.single['lastOrder'] as int?) ?? -1) + 1,
+        'createdAt': dateAdded.toIso8601String(),
+      });
+      return lecture;
     });
   }
 

@@ -8,9 +8,14 @@ import 'home_screen.dart' show categoryStyle;
 
 // نموذج إضافة كتاب للمكتبة: اختيار الملف ← الاسم ← التصنيف (أو تصنيف جديد) ← إضافة
 class AddBookScreen extends StatefulWidget {
-  const AddBookScreen({super.key, required this.viewModel});
+  const AddBookScreen({
+    super.key,
+    required this.viewModel,
+    this.openAfterSave = false,
+  });
 
   final AddBookViewModel viewModel;
+  final bool openAfterSave;
 
   @override
   State<AddBookScreen> createState() => _AddBookScreenState();
@@ -19,7 +24,7 @@ class AddBookScreen extends StatefulWidget {
 class _AddBookScreenState extends State<AddBookScreen> {
   AddBookViewModel get vm => widget.viewModel;
 
-  late final TextEditingController _name = TextEditingController();
+  late final TextEditingController _name = TextEditingController(text: vm.name);
 
   @override
   void initState() {
@@ -62,9 +67,18 @@ class _AddBookScreenState extends State<AddBookScreen> {
     switch (result) {
       case Ok(value: AddBookOutcome.added):
         showAppMessage(context, s.bookAdded, tone: MessageTone.success);
-        Navigator.of(context).pop();
+        if (widget.openAfterSave) {
+          Navigator.of(context).pop(vm.savedLecture);
+        } else {
+          Navigator.of(context).pop();
+        }
       case Ok(value: AddBookOutcome.duplicate):
-        showAppMessage(context, s.bookAlreadyAdded);
+        final existing = vm.savedLecture;
+        if (widget.openAfterSave && existing != null) {
+          Navigator.of(context).pop(existing);
+        } else {
+          showAppMessage(context, s.bookAlreadyAdded);
+        }
       case Ok(value: AddBookOutcome.needsFile):
         showAppMessage(context, s.chooseFile);
       case Ok(value: AddBookOutcome.needsName):
@@ -93,112 +107,119 @@ class _AddBookScreenState extends State<AddBookScreen> {
     return ListenableBuilder(
       listenable: Listenable.merge([vm, vm.pickFile, vm.save]),
       builder: (context, _) {
-        return StudyScaffold(
-          bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: StudyButton(
-                label: s.addToLibrary,
-                icon: AppIcons.add,
-                busy: vm.save.running,
-                onPressed: vm.save.running || vm.file == null
-                    ? null
-                    : vm.save.execute,
+        return PopScope(
+          canPop: !vm.save.running,
+          child: StudyScaffold(
+            bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: StudyButton(
+                  label: s.addToLibrary,
+                  icon: AppIcons.add,
+                  busy: vm.save.running,
+                  onPressed: vm.save.running || vm.file == null
+                      ? null
+                      : vm.save.execute,
+                ),
               ),
             ),
-          ),
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              children: [
-                Row(
-                  children: [
-                    CircleAction(
-                      icon: AppIcons.previous,
-                      tooltip:
-                          MaterialLocalizations.of(context).backButtonTooltip,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(s.addBookTitle, style: AppText.display),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 26),
+            body: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                children: [
+                  Row(
+                    children: [
+                      CircleAction(
+                        icon: AppIcons.previous,
+                        tooltip: MaterialLocalizations.of(context)
+                            .backButtonTooltip,
+                        onPressed: () {
+                          if (!vm.save.running) Navigator.of(context).pop();
+                        },
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(s.addBookTitle, style: AppText.display),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
 
-                // الملف
-                Text(s.bookFile, style: labelStyle),
-                const SizedBox(height: 8),
-                _FileField(
-                  fileName: vm.file?.name,
-                  busy: vm.pickFile.running,
-                  onTap: vm.pickFile.execute,
-                ),
-                const SizedBox(height: 22),
+                  // الملف
+                  Text(s.bookFile, style: labelStyle),
+                  const SizedBox(height: 8),
+                  _FileField(
+                    fileName: vm.file?.name,
+                    busy: vm.pickFile.running,
+                    onTap: widget.openAfterSave ? null : vm.pickFile.execute,
+                  ),
+                  const SizedBox(height: 22),
 
-                // الاسم
-                Text(s.bookName, style: labelStyle),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _name,
-                  onChanged: vm.setName,
-                  maxLength: 120,
-                  textInputAction: TextInputAction.done,
-                  textDirection: textDirectionFor(_name.text),
-                  style: AppText.body.copyWith(color: AppColors.ink),
-                  decoration: InputDecoration(
-                    hintText: s.bookName,
-                    counterText: '',
-                    filled: true,
-                    fillColor: StudyTone.card,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: AppColors.line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: AppColors.line),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(
-                        color: StudyTone.purple,
-                        width: 1.5,
+                  // الاسم
+                  Text(s.bookName, style: labelStyle),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _name,
+                    onChanged: vm.setName,
+                    maxLength: 120,
+                    textInputAction: TextInputAction.done,
+                    textDirection: textDirectionFor(_name.text),
+                    style: AppText.body.copyWith(color: AppColors.ink),
+                    decoration: InputDecoration(
+                      hintText: s.bookName,
+                      counterText: '',
+                      filled: true,
+                      fillColor: StudyTone.card,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: AppColors.line),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: AppColors.line),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: StudyTone.purple,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 22),
+                  const SizedBox(height: 22),
 
-                // التصنيف + تصنيف جديد
-                Text(s.bookCategory, style: labelStyle),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 10,
-                  children: [
-                    for (final key in <String?>[null, ...vm.categories])
+                  // التصنيف + تصنيف جديد
+                  Text(s.bookCategory, style: labelStyle),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 10,
+                    children: [
+                      for (final key in <String?>[null, ...vm.categories])
+                        _CategoryChip(
+                          label: key == null
+                              ? s.noCategory
+                              : s.categoryName(key),
+                          icon: key == null ? null : categoryStyle(key).$2,
+                          selected: vm.category == key,
+                          onTap: () => vm.setCategory(key),
+                        ),
                       _CategoryChip(
-                        label: key == null ? s.noCategory : s.categoryName(key),
-                        icon: key == null ? null : categoryStyle(key).$2,
-                        selected: vm.category == key,
-                        onTap: () => vm.setCategory(key),
+                        label: s.newCategory,
+                        icon: AppIcons.add,
+                        selected: false,
+                        dashed: true,
+                        onTap: _newCategory,
                       ),
-                    _CategoryChip(
-                      label: s.newCategory,
-                      icon: AppIcons.add,
-                      selected: false,
-                      dashed: true,
-                      onTap: _newCategory,
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -217,7 +238,7 @@ class _FileField extends StatelessWidget {
 
   final String? fileName;
   final bool busy;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -255,9 +276,7 @@ class _FileField extends StatelessWidget {
                         ? AppIcons.upload
                         : (epub ? AppIcons.book : AppIcons.pdf),
                     size: 22,
-                    color: name == null
-                        ? StudyTone.purple
-                        : tint.foreground,
+                    color: name == null ? StudyTone.purple : tint.foreground,
                   ),
           ),
           const SizedBox(width: 14),
@@ -272,7 +291,7 @@ class _FileField extends StatelessWidget {
               ),
             ),
           ),
-          if (name != null) ...[
+          if (name != null && onTap != null) ...[
             const SizedBox(width: 8),
             Text(
               s.changeFile,

@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/lecture/lecture_repository.dart';
 import '../../../data/repositories/settings/settings_repository.dart';
 import '../../../data/services/file_picker_service.dart';
+import '../../../domain/models/lecture.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import 'home_view_model.dart';
@@ -17,10 +20,13 @@ class AddBookViewModel extends ChangeNotifier {
     required FilePickerService picker,
     required SettingsRepository settings,
     String? initialCategory,
+    SelectedFile? initialFile,
   }) : _lectures = lectures,
        _picker = picker,
        _settings = settings,
-       _category = initialCategory {
+       _category = initialCategory,
+       _file = initialFile {
+    _name = suggestedName;
     pickFile = Command0<void>(_pickFile);
     save = Command0<AddBookOutcome>(_save);
     _settings.addListener(notifyListeners);
@@ -36,6 +42,7 @@ class AddBookViewModel extends ChangeNotifier {
   SelectedFile? _file;
   String _name = '';
   String? _category;
+  Lecture? savedLecture;
 
   SelectedFile? get file => _file;
   String get name => _name;
@@ -95,25 +102,46 @@ class AddBookViewModel extends ChangeNotifier {
 
     final ext = file.name.split('.').last.toLowerCase();
     final ids = <int>[];
+    final filename = '$clean.$ext';
+    if (!_lectures.isLoaded) {
+      final loaded = await _lectures.load();
+      if (loaded is Err<void>) return Result.error(loaded.error);
+    }
     final result = await _lectures.importFiles(
-      [SelectedFile(name: '$clean.$ext', path: file.path)],
+      [SelectedFile(name: filename, path: file.path)],
       ids: ids,
+      category: _category,
     );
 
     switch (result) {
       case Err(:final error):
         return Result.error(error);
       case Ok():
-        if (ids.isEmpty) return const Result.ok(AddBookOutcome.duplicate);
+        if (ids.isEmpty) {
+          final path = file.path;
+          if (path != null) {
+            try {
+              final size = await File(path).length();
+              for (final lecture in _lectures.lectures) {
+                if (lecture.exists &&
+                    !lecture.isStudy &&
+                    lecture.name == filename &&
+                    lecture.size == size) {
+                  savedLecture = lecture;
+                  break;
+                }
+              }
+            } catch (error) {
+              return Result.error(asException(error));
+            }
+          }
+          return const Result.ok(AddBookOutcome.duplicate);
+        }
     }
 
-    final category = _category;
-    if (category != null) {
-      final lecture = _lectures.lectures.where((l) => l.id == ids.first);
-      if (lecture.isNotEmpty) {
-        await _lectures.setCategory(lecture.first, category);
-      }
-    }
+    savedLecture = _lectures.lectures
+        .where((l) => l.id == ids.first)
+        .firstOrNull;
     return const Result.ok(AddBookOutcome.added);
   }
 

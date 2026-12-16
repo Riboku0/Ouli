@@ -14,8 +14,13 @@ class FileStorageService {
         '${DateTime.now().microsecondsSinceEpoch}_${p.basename(fileName)}';
     final savedPath = p.join(directory.path, savedName);
 
-    await File(sourcePath).copy(savedPath);
-    return savedPath;
+    try {
+      await File(sourcePath).copy(savedPath);
+      return savedPath;
+    } catch (_) {
+      await deleteIfExists(savedPath);
+      rethrow;
+    }
   }
 
   Future<bool> exists(String path) => File(path).exists();

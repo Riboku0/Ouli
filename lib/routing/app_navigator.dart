@@ -3,11 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../data/repositories/progress/reading_progress_repository.dart';
 import '../data/repositories/stats/reading_stats_repository.dart';
+import '../data/services/file_picker_service.dart';
 import '../domain/models/lecture.dart';
 import '../domain/models/study_deck.dart';
 import '../ui/core/themes/app_theme.dart';
 import '../ui/home/view_models/add_book_view_model.dart';
 import '../ui/home/widgets/add_book_screen.dart';
+import '../ui/incoming_pdf/view_models/pdf_destination_view_model.dart';
+import '../ui/incoming_pdf/widgets/pdf_destination_screen.dart';
 import '../ui/settings/widgets/settings_screen.dart';
 import '../ui/study/widgets/chapter_screen.dart';
 import '../ui/study/widgets/flashcards_screen.dart';
@@ -15,6 +18,8 @@ import '../ui/study/widgets/quiz_screen.dart';
 import '../ui/study/widgets/subject_screen.dart';
 import '../ui/viewer/widgets/epub_reader_screen.dart';
 import '../ui/viewer/widgets/pdf_reader_screen.dart';
+
+import '../utils/result.dart';
 
 // كل الانتقالات بين الشاشات في مكان واحد.
 // تنقل بسيط (push/pop) لأن التطبيق لا يحتاج روابط عميقة أو نسخة ويب.
@@ -30,6 +35,41 @@ abstract final class AppNavigator {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AddBookScreen(viewModel: viewModel),
+      ),
+    );
+  }
+
+  static Future<Lecture?> openIncomingBook(
+    BuildContext context,
+    SelectedFile file,
+  ) {
+    final viewModel = AddBookViewModel(
+      lectures: context.read(),
+      picker: context.read(),
+      settings: context.read(),
+      initialFile: file,
+    );
+    return Navigator.of(context).push<Lecture>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AddBookScreen(viewModel: viewModel, openAfterSave: true),
+      ),
+    );
+  }
+
+  static Future<Lecture?> choosePdfDestination(
+    BuildContext context, {
+    required String name,
+    required Future<Result<SelectedFile>> staged,
+  }) {
+    final viewModel = PdfDestinationViewModel(
+      staged: staged,
+      subjects: context.read(),
+      lectures: context.read(),
+    );
+    return Navigator.of(context).push<Lecture>(
+      MaterialPageRoute(
+        builder: (_) => PdfDestinationScreen(name: name, viewModel: viewModel),
       ),
     );
   }

@@ -15,7 +15,7 @@ abstract class AppStrings {
   bool get isArabic;
 
   // ---- عام ----
-  String get appName => 'QuickStudy';
+  String get appName => 'ouli';
   String get home;
   String get study;
   String get library;
@@ -228,6 +228,8 @@ abstract class AppStrings {
 
   // ---- الحساب والمكتبة الجديدة ----
   String get account;
+  String get exportExpoBackup;
+  String get exportExpoFailed;
   String get appColor;
   String get defaultLabel;
   String accentName(String key);
@@ -255,6 +257,14 @@ abstract class AppStrings {
   String get bookNeedsName;
   String get bookAdded;
   String get bookAlreadyAdded;
+  String get incomingPdfDestination;
+  String get incomingPdfLibrary;
+  String get incomingPdfStudy;
+  String get incomingPdfAsBook;
+  String get incomingPdfAsChapter;
+  String get incomingPdfChooseSubject;
+  String get incomingPdfStudyHint;
+  String get incomingPdfUnavailable;
   // قارئ EPUB
   String get tableOfContents;
   String get textSize;
@@ -690,6 +700,8 @@ class _En extends AppStrings {
   @override String get studyQuote => 'Discipline today, success tomorrow.';
 
   @override String get account => 'Account';
+  @override String get exportExpoBackup => 'Export backup to Expo';
+  @override String get exportExpoFailed => 'Could not export the QuickStudy backup';
   @override String get defaultLabel => 'Default';
   @override String get appColor => 'App color';
   @override String accentName(String key) => switch (key) {
@@ -735,6 +747,14 @@ class _En extends AppStrings {
   @override String get bookNeedsName => 'Write a name for the book.';
   @override String get bookAdded => 'Book added to the library.';
   @override String get bookAlreadyAdded => 'This book is already in the library.';
+  @override String get incomingPdfDestination => "Where do you want to add this file?";
+  @override String get incomingPdfLibrary => "Library";
+  @override String get incomingPdfStudy => "Study";
+  @override String get incomingPdfAsBook => "Add as a book";
+  @override String get incomingPdfAsChapter => "Add to a subject";
+  @override String get incomingPdfChooseSubject => "Choose a subject";
+  @override String get incomingPdfStudyHint => "Choose a subject to add the PDF and open the reader.";
+  @override String get incomingPdfUnavailable => "Couldn’t read this PDF. Open it from your files again.";
   @override String get tableOfContents => 'Contents';
   @override String get textSize => 'Text size';
   @override String get noContents => 'This book has no table of contents.';
@@ -957,7 +977,7 @@ class _Ar extends AppStrings {
 
   @override bool get isArabic => true;
 
-  @override String get appName => 'كويك ستادي';
+  @override String get appName => 'ouli';
   @override String get home => 'الرئيسية';
   @override String get study => 'المذاكرة';
   @override String get library => 'المكتبة';
@@ -1171,6 +1191,8 @@ class _Ar extends AppStrings {
   @override String get studyQuote => 'انضباط اليوم، نجاح الغد.';
 
   @override String get account => 'الحساب';
+  @override String get exportExpoBackup => 'تصدير نسخة إلى Expo';
+  @override String get exportExpoFailed => 'تعذّر تصدير نسخة QuickStudy';
   @override String get defaultLabel => 'الافتراضي';
   @override String get appColor => 'لون التطبيق';
   @override String accentName(String key) => switch (key) {
@@ -1216,6 +1238,14 @@ class _Ar extends AppStrings {
   @override String get bookNeedsName => 'اكتب اسمًا للكتاب.';
   @override String get bookAdded => 'أُضيف الكتاب إلى المكتبة.';
   @override String get bookAlreadyAdded => 'هذا الكتاب موجود في المكتبة.';
+  @override String get incomingPdfDestination => "وين تبي تضيف الملف؟";
+  @override String get incomingPdfLibrary => "المكتبة";
+  @override String get incomingPdfStudy => "المذاكرة";
+  @override String get incomingPdfAsBook => "أضفه ككتاب";
+  @override String get incomingPdfAsChapter => "أضفه لمادة";
+  @override String get incomingPdfChooseSubject => "اختر المادة";
+  @override String get incomingPdfStudyHint => "بمجرد اختيار المادة، ينضاف الملف ويفتح القارئ.";
+  @override String get incomingPdfUnavailable => "تعذّر قراءة ملف PDF. افتحه مرة ثانية من تطبيق الملفات.";
   @override String get tableOfContents => 'الفهرس';
   @override String get textSize => 'حجم الخط';
   @override String get noContents => 'لا فهرس في هذا الكتاب.';

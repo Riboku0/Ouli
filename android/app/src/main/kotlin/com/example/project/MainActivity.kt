@@ -1,5 +1,6 @@
 package com.example.project
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -12,6 +13,8 @@ import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private val pdfOpen = PdfOpenChannel(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Tesseract هنا مبني بـ OpenMP: خيوطه تنتظر بعضها بالدوران، فإذا انشغل
         // المعالج برسم التطبيق صارت الصفحة 15–40 ثانية بدل 3. خيط واحد يمنع ذلك.
@@ -19,10 +22,17 @@ class MainActivity : FlutterActivity() {
         Os.setenv("OMP_THREAD_LIMIT", "1", true)
         super.onCreate(savedInstanceState)
         useHighestRefreshRate()
+        if (savedInstanceState == null) pdfOpen.receive(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pdfOpen.receive(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        pdfOpen.attach(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "quickstudy/ocr")
             .setMethodCallHandler { call, result ->
                 if (call.method != "hocr") {
@@ -82,6 +92,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        pdfOpen.close()
         ocrThread.execute {
             tess?.recycle()
             tess = null

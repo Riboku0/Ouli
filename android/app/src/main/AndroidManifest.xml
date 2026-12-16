@@ -2,7 +2,7 @@
     <!-- البحث عن الكتب وتنزيلها من الإنترنت (والخطوط وروابط الترجمة) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="project"
+        android:label="ouli"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
@@ -23,9 +23,15 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter android:label="ouli">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/pdf" android:scheme="content"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

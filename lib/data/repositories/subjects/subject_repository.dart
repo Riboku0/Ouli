@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../domain/models/lecture.dart';
 import '../../../domain/models/subject.dart';
 import '../../../utils/result.dart';
 import '../../services/database_service.dart';
+import '../../services/file_picker_service.dart';
 import '../../services/file_storage_service.dart';
 import '../lecture/lecture_repository.dart';
 
@@ -13,9 +15,9 @@ class SubjectRepository extends ChangeNotifier {
     required DatabaseService database,
     required LectureRepository lectures,
     required FileStorageService storage,
-  })  : _database = database,
-        _lectures = lectures,
-        _storage = storage {
+  }) : _database = database,
+       _lectures = lectures,
+       _storage = storage {
     _lectures.addListener(_onLecturesChanged);
   }
 
@@ -78,13 +80,13 @@ class SubjectRepository extends ChangeNotifier {
   }
 
   Future<Result<int>> createSubject(SubjectDraft draft) => _run(() async {
-        final cover = await _storeCover(draft.cover, previous: null);
-        return _database.insertSubject(
-          name: draft.name.trim(),
-          icon: draft.icon,
-          coverPath: cover,
-        );
-      });
+    final cover = await _storeCover(draft.cover, previous: null);
+    return _database.insertSubject(
+      name: draft.name.trim(),
+      icon: draft.icon,
+      coverPath: cover,
+    );
+  });
 
   Future<Result<void>> updateSubject(int id, SubjectDraft draft) =>
       _run(() async {
@@ -101,7 +103,10 @@ class SubjectRepository extends ChangeNotifier {
       });
 
   // صورة جديدة تُنسخ لمجلد التطبيق، والقديمة تُحذف. نفس المسار = بلا تغيير.
-  Future<String?> _storeCover(String? cover, {required String? previous}) async {
+  Future<String?> _storeCover(
+    String? cover, {
+    required String? previous,
+  }) async {
     if (cover == previous) return previous;
     final copied = cover == null
         ? null
@@ -136,9 +141,76 @@ class SubjectRepository extends ChangeNotifier {
     return _run(() => _database.insertChapters(subjectId, fresh, firstOrder));
   }
 
+  Future<Result<Lecture>> importExternalPdf(
+    SelectedFile file, {
+    int? subjectId,
+    SubjectDraft? newSubject,
+  }) async {
+    final path = file.path;
+    if (path == null || (subjectId == null) == (newSubject == null)) {
+      return Result.error(Exception('A PDF and a destination are required'));
+    }
+
+    String? savedPath;
+    String? coverPath;
+    late final Lecture lecture;
+    try {
+      final size = await _storage.sizeOf(path);
+      if (subjectId != null) {
+        final chapterIds = {
+          for (final item in chaptersOf(subjectId)) item.lectureId,
+        };
+        for (final existing in _lectures.lectures) {
+          if (chapterIds.contains(existing.id) &&
+              existing.exists &&
+              existing.name == file.name &&
+              existing.size == size) {
+            return Result.ok(existing);
+          }
+        }
+      }
+
+      savedPath = await _storage.copyIntoApp(path, file.name);
+      coverPath = await _storeCover(newSubject?.cover, previous: null);
+      final date = DateTime.now();
+      final id = await _database.insertPdfChapter(
+        name: file.name,
+        filePath: savedPath,
+        dateAdded: date,
+        subjectId: subjectId,
+        subjectName: newSubject?.name.trim(),
+        icon: newSubject?.icon,
+        coverPath: coverPath,
+      );
+      lecture = Lecture(
+        id: id,
+        name: file.name,
+        filePath: savedPath,
+        fileType: 'pdf',
+        dateAdded: date,
+        size: size,
+        origin: LectureOrigin.study,
+      );
+    } catch (error) {
+      for (final path in [savedPath, coverPath].whereType<String>()) {
+        try {
+          await _storage.deleteIfExists(path);
+        } catch (_) {
+          // The failed import itself is the error shown to the user.
+        }
+      }
+      return Result.error(asException(error));
+    }
+    await _lectures.load();
+    await load();
+    return Result.ok(lecture);
+  }
+
   Future<Result<void>> renameChapter(int id, String title) {
     final clean = title.trim();
-    return _run(() => _database.renameChapter(id, clean.isEmpty ? null : clean));
+    return _run(
+      () => _database.renameChapter(id, clean.isEmpty ? null : clean),
+    );
   }
 
   // إزالة الشابتر تحذف ملفه (وملاحظاته وتحديداته)، وقاعدة البيانات تحذف الشابتر معه

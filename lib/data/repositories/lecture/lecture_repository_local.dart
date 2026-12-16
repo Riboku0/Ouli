@@ -10,8 +10,8 @@ class LocalLectureRepository extends LectureRepository {
   LocalLectureRepository({
     required DatabaseService database,
     required FileStorageService storage,
-  })  : _database = database,
-        _storage = storage;
+  }) : _database = database,
+       _storage = storage;
 
   final DatabaseService _database;
   final FileStorageService _storage;
@@ -38,7 +38,9 @@ class LocalLectureRepository extends LectureRepository {
             return lecture.copyWith(exists: false);
           }
 
-          return lecture.copyWith(size: await _storage.sizeOf(lecture.filePath));
+          return lecture.copyWith(
+            size: await _storage.sizeOf(lecture.filePath),
+          );
         }),
       );
 
@@ -57,6 +59,7 @@ class LocalLectureRepository extends LectureRepository {
     List<SelectedFile> files, {
     LectureOrigin origin = LectureOrigin.library,
     List<int>? ids,
+    String? category,
   }) async {
     var added = 0;
     var skipped = 0;
@@ -97,6 +100,7 @@ class LocalLectureRepository extends LectureRepository {
             fileType: ext,
             dateAdded: DateTime.now(),
             origin: origin.name,
+            category: category,
           );
           ids?.add(id);
         } catch (_) {
@@ -142,9 +146,7 @@ class LocalLectureRepository extends LectureRepository {
         filePath: lecture.filePath,
       );
 
-      _lectures = List.unmodifiable(
-        _lectures.where((l) => l.id != lecture.id),
-      );
+      _lectures = List.unmodifiable(_lectures.where((l) => l.id != lecture.id));
       notifyListeners();
 
       return const Result.ok(null);

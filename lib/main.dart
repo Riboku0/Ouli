@@ -1,4 +1,18 @@
-import 'package:flutter/material.dart';
+import 'pack'
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    ''
+    'age:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +21,7 @@ import 'config/dependencies.dart';
 import 'data/repositories/settings/settings_repository.dart';
 import 'ui/core/themes/app_theme.dart';
 import 'ui/core/themes/study_tone.dart';
+import 'ui/incoming_pdf/widgets/incoming_pdf_gate.dart';
 import 'ui/shell/app_shell.dart';
 
 void main() {
@@ -135,7 +150,7 @@ class _QuickStudyAppState extends State<QuickStudyApp>
     }
 
     return MaterialApp(
-      title: 'QuickStudy',
+      title: 'ouli',
       debugShowCheckedModeBanner: false,
       theme: _theme,
       themeMode: ThemeMode.light, // الثيم نفسه يتبدل أعلاه
@@ -151,7 +166,7 @@ class _QuickStudyAppState extends State<QuickStudyApp>
         if (device?.languageCode == 'ar') return const Locale('ar');
         return const Locale('en');
       },
-      home: const AppShell(),
+      home: const IncomingPdfGate(child: AppShell()),
     );
   }
 }

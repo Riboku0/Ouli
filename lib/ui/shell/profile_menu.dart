@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/repositories/settings/settings_repository.dart';
+import '../../data/services/database_service.dart';
+import '../../data/services/expo_backup_service.dart';
 import '../core/ui/core_ui.dart';
 
 // صورة الحساب (مؤقتة من المستخدم حتى نربط حساب قوقل)
@@ -90,10 +93,39 @@ Future<void> showProfileMenu(BuildContext context) {
 }
 
 // قائمة الحساب: الصورة والاسم، ثم المظهر واللون واللغة
-class _ProfileSheet extends StatelessWidget {
+class _ProfileSheet extends StatefulWidget {
   const _ProfileSheet({required this.settings});
 
   final SettingsRepository settings;
+
+  @override
+  State<_ProfileSheet> createState() => _ProfileSheetState();
+}
+
+class _ProfileSheetState extends State<_ProfileSheet> {
+  bool _exporting = false;
+
+  SettingsRepository get settings => widget.settings;
+
+  Future<void> _exportBackup(BuildContext buttonContext) async {
+    final s = AppStrings.of(context);
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final service = ExpoBackupService(context.read<DatabaseService>());
+    setState(() => _exporting = true);
+    try {
+      final file = await service.export();
+      if (!mounted) return;
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'application/zip')],
+        sharePositionOrigin: origin,
+      ));
+    } catch (_) {
+      if (mounted) showAppMessage(context, s.exportExpoFailed);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   Future<void> _editName(BuildContext context) async {
     final name = await showDialog<String>(
@@ -254,6 +286,11 @@ class _ProfileSheet extends StatelessWidget {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 20),
+                      Builder(builder: (buttonContext) => OutlinedButton(
+                        onPressed: _exporting ? null : () => _exportBackup(buttonContext),
+                        child: Text(s.exportExpoBackup),
+                      )),
                     ],
                   ),
                 ),

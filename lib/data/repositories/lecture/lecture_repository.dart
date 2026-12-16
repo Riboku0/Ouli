@@ -20,6 +20,7 @@ abstract class LectureRepository extends ChangeNotifier {
     List<SelectedFile> files, {
     LectureOrigin origin = LectureOrigin.library,
     List<int>? ids,
+    String? category,
   });
 
   Future<Result<void>> delete(Lecture lecture);
