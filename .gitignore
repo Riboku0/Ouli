@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local Android / Flutter build outputs (including Windows directory junctions)
+/android/build/
+/android/app/build/
+/android/.kotlin/
+/android/.gradle/
+/android/.cxx/
+/android/app/.cxx/
