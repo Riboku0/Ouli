@@ -14,6 +14,9 @@ abstract class LectureRepository extends ChangeNotifier {
 
   Future<Result<void>> load();
 
+  // Publish rows already committed by a book or chapter import.
+  Future<Result<void>> recordImported(List<Lecture> added);
+
   // origin: المكتبة أو المذاكرة. التكرار يُفحص داخل المكان نفسه فقط.
   // ids: يُملأ بأرقام الملفات الجديدة (لربطها بمادة بعد الرفع)
   Future<Result<ImportSummary>> importFiles(

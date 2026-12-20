@@ -27,6 +27,20 @@ class SubjectRepository extends ChangeNotifier {
 
   List<Subject> _subjects = const [];
   List<Chapter> _chapters = const [];
+  Map<int, List<Chapter>> _bySubject = const {};
+
+  void _setChapters(Iterable<Chapter> chapters) {
+    final all = List<Chapter>.unmodifiable(chapters);
+    final grouped = <int, List<Chapter>>{};
+    for (final chapter in all) {
+      (grouped[chapter.subjectId] ??= []).add(chapter);
+    }
+    _chapters = all;
+    _bySubject = grouped.map(
+      (id, items) => MapEntry(id, List<Chapter>.unmodifiable(items)),
+    );
+  }
+
   bool _loaded = false;
   int _lectureCount = -1;
 
@@ -49,10 +63,10 @@ class SubjectRepository extends ChangeNotifier {
 
   // بالترتيب الذي اختاره المستخدم
   List<Chapter> chaptersOf(int subjectId) =>
-      _chapters.where((c) => c.subjectId == subjectId).toList();
+      _bySubject[subjectId] ?? const [];
 
   int chapterCount(int subjectId) =>
-      _chapters.where((c) => c.subjectId == subjectId).length;
+      chaptersOf(subjectId).length;
 
   // الملفات الموجودة في مادة (لا تظهر عند الإضافة لمادة أخرى)
   Set<int> get assignedLectureIds => {for (final c in _chapters) c.lectureId};
@@ -69,7 +83,7 @@ class SubjectRepository extends ChangeNotifier {
       final subjects = await _database.getSubjects();
       final chapters = await _database.getChapters();
       _subjects = List.unmodifiable(subjects.map(Subject.fromMap));
-      _chapters = List.unmodifiable(chapters.map(Chapter.fromMap));
+      _setChapters(chapters.map(Chapter.fromMap));
       _loaded = true;
       _lectureCount = _lectures.lectures.length;
       notifyListeners();
@@ -186,7 +200,7 @@ class SubjectRepository extends ChangeNotifier {
         id: id,
         name: file.name,
         filePath: savedPath,
-        fileType: 'pdf',
+        fileType: file.name.split('.').last.toLowerCase(),
         dateAdded: date,
         size: size,
         origin: LectureOrigin.study,
@@ -201,7 +215,7 @@ class SubjectRepository extends ChangeNotifier {
       }
       return Result.error(asException(error));
     }
-    await _lectures.load();
+    await _lectures.recordImported([lecture]);
     await load();
     return Result.ok(lecture);
   }
@@ -231,7 +245,7 @@ class SubjectRepository extends ChangeNotifier {
   Future<Result<void>> reorder(int subjectId, List<int> orderedIds) {
     final others = _chapters.where((c) => c.subjectId != subjectId);
     final byId = {for (final c in chaptersOf(subjectId)) c.id: c};
-    _chapters = List.unmodifiable([
+    _setChapters([
       ...others,
       for (final (i, id) in orderedIds.indexed)
         if (byId[id] case final c?)

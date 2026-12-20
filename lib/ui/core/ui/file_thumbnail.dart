@@ -47,7 +47,9 @@ class _FileThumbnailState extends State<FileThumbnail> {
   @override
   void didUpdateWidget(FileThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.lecture.filePath != widget.lecture.filePath) {
+    if (oldWidget.lecture.readerPath != widget.lecture.readerPath ||
+        oldWidget.lecture.exists != widget.lecture.exists) {
+      _retried = false;
       _pdfPage = null;
       _cached = null;
       _loadPdfIfNeeded();
@@ -56,12 +58,12 @@ class _FileThumbnailState extends State<FileThumbnail> {
 
   void _loadPdfIfNeeded() {
     final lecture = widget.lecture;
-    if ((!lecture.isPdf && !lecture.isEpub) || !lecture.exists) return;
+    if ((!lecture.usesPdfReader && !lecture.isEpub) || !lecture.exists) return;
     try {
-      _cached = ThumbnailService.instance.peek(lecture.filePath);
+      _cached = ThumbnailService.instance.peek(lecture.readerPath);
       _pdfPage = lecture.isEpub
-          ? ThumbnailService.instance.epubCover(lecture.filePath)
-          : ThumbnailService.instance.pdfFirstPage(lecture.filePath);
+          ? ThumbnailService.instance.epubCover(lecture.readerPath)
+          : ThumbnailService.instance.pdfFirstPage(lecture.readerPath);
     } catch (_) {
       _pdfPage = Future.value(null); // تظهر الأيقونة بدل المعاينة
     }
@@ -71,11 +73,11 @@ class _FileThumbnailState extends State<FileThumbnail> {
   void _retryAfterBadImage(Object error) {
     if (_retried) return;
     _retried = true;
-    final path = widget.lecture.filePath;
+    final path = widget.lecture.readerPath;
     debugPrint('[Thumbnail] image decode failed for $path: $error');
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await ThumbnailService.instance.evict(path);
-      if (!mounted) return;
+      if (!mounted || widget.lecture.readerPath != path) return;
       setState(() {
         _cached = null;
         _pdfPage = widget.lecture.isEpub
@@ -87,7 +89,7 @@ class _FileThumbnailState extends State<FileThumbnail> {
 
   Tint get _tint => widget.lecture.isEpub
       ? Tint.green
-      : widget.lecture.isPdf
+      : widget.lecture.usesPdfReader
       ? Tint.pdf
       : (widget.lecture.isImage ? Tint.image : Tint.neutral);
 
@@ -102,15 +104,16 @@ class _FileThumbnailState extends State<FileThumbnail> {
       content = _placeholder();
     } else if (lecture.isImage) {
       content = Image.file(
-        File(lecture.filePath),
+        File(lecture.readerPath),
         fit: BoxFit.cover,
         cacheWidth: cacheWidth,
         gaplessPlayback: true,
         frameBuilder: _fadeIn,
         errorBuilder: (_, _, _) => _placeholder(),
       );
-    } else if (lecture.isPdf || lecture.isEpub) {
+    } else if (lecture.usesPdfReader || lecture.isEpub) {
       content = FutureBuilder<Uint8List?>(
+        key: ValueKey(lecture.readerPath),
         future: _pdfPage,
         initialData: _cached,
         builder: (context, snapshot) {
@@ -145,7 +148,7 @@ class _FileThumbnailState extends State<FileThumbnail> {
         width: widget.width,
         height: widget.height,
         decoration: BoxDecoration(
-          color: (lecture.isPdf || lecture.isEpub) ? Colors.white : _tint.background,
+          color: (lecture.usesPdfReader || lecture.isEpub) ? Colors.white : _tint.background,
           borderRadius: BorderRadius.circular(widget.radius),
           border: Border.all(color: AppColors.line),
         ),
@@ -177,7 +180,7 @@ class _FileThumbnailState extends State<FileThumbnail> {
     final iconSize = (widget.width < widget.height ? widget.width : widget.height) * 0.38;
     final icon = widget.lecture.isEpub
         ? AppIcons.book
-        : widget.lecture.isPdf
+        : widget.lecture.usesPdfReader
         ? AppIcons.pdf
         : (widget.lecture.isImage ? AppIcons.image : AppIcons.file);
 

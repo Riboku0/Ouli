@@ -11,12 +11,13 @@ import java.io.File
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
 
-/** Keeps URI grants on the activity and stages incoming PDFs off the UI thread. */
+/** Keeps URI grants on the activity and stages incoming documents off the UI thread. */
 internal class PdfOpenChannel(private val activity: Activity) {
     private val worker = Executors.newSingleThreadExecutor()
-    private val pending = ArrayDeque<Uri>()
+    private data class Incoming(val uri: Uri, val extension: String)
+    private val pending = ArrayDeque<Incoming>()
     private var nextId = 0
-    private val claimed = mutableMapOf<Int, Uri>()
+    private val claimed = mutableMapOf<Int, Incoming>()
     private var channel: MethodChannel? = null
     @Volatile private var closed = false
 
@@ -25,10 +26,19 @@ internal class PdfOpenChannel(private val activity: Activity) {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "take" -> take(result)
+                    "renderWord" -> {
+                        val path = call.argument<String>("path")
+                        if (path == null || call.argument<String>("output") != "$path.partial.pdf") {
+                            result.error("word_export", "Invalid preview path", null)
+                        } else work(result) {
+                            WordReader.convert(File(path))
+                            true
+                        }
+                    }
                     "stage" -> {
                         val uri = claimed.remove(call.argument<Int>("id"))
                         if (uri == null) result.error("pdf_open", null, null)
-                        else work(result) { copyPdf(uri).absolutePath }
+                        else work(result) { stageFile(uri).absolutePath }
                     }
                     else -> result.notImplemented()
                 }
@@ -38,11 +48,15 @@ internal class PdfOpenChannel(private val activity: Activity) {
 
     fun receive(intent: Intent?) {
         if (intent == null || intent.action != Intent.ACTION_VIEW) return
-        val type = intent.type
-        if (type != null && !type.equals("application/pdf", ignoreCase = true)) return
+        val extension = when (intent.type?.lowercase()) {
+            "application/msword" -> "doc"
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+            null, "application/pdf" -> "pdf"
+            else -> return
+        }
         val uri = intent.data ?: return
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return
-        pending.addLast(uri)
+        pending.addLast(Incoming(uri, extension))
         channel?.invokeMethod("pending", null)
     }
 
@@ -57,7 +71,8 @@ internal class PdfOpenChannel(private val activity: Activity) {
         work(result) { mapOf("id" to id, "name" to displayName(uri)) }
     }
 
-    private fun displayName(uri: Uri): String {
+    private fun displayName(item: Incoming): String {
+        val (uri, extension) = item
         val name = runCatching {
             activity.contentResolver.query(
                 uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
@@ -68,12 +83,13 @@ internal class PdfOpenChannel(private val activity: Activity) {
             ?.filterNot { it.isISOControl() }
             ?.trim()
             ?.take(160)
-            ?.takeIf { it.isNotEmpty() } ?: "PDF"
-        return if (name.endsWith(".pdf", ignoreCase = true)) name else "$name.pdf"
+            ?.takeIf { it.isNotEmpty() } ?: extension.uppercase()
+        return if (name.endsWith(".$extension", ignoreCase = true)) name else "$name.$extension"
     }
 
-    private fun copyPdf(uri: Uri): File {
-        val file = File.createTempFile("ouli-incoming-", ".pdf", activity.cacheDir)
+    private fun stageFile(item: Incoming): File {
+        val (uri, extension) = item
+        val file = File.createTempFile("ouli-incoming-", ".$extension", activity.cacheDir)
         try {
             val source = activity.contentResolver.openInputStream(uri)
                 ?: error("PDF provider returned no stream")
@@ -86,7 +102,7 @@ internal class PdfOpenChannel(private val activity: Activity) {
                     if (read <= 0) break
                     length += read
                 }
-                check((0..(length - header.size)).any { start ->
+                if (extension == "pdf") check((0..(length - header.size)).any { start ->
                     header.indices.all { prefix[start + it] == header[it] }
                 }) { "This is not a PDF" }
 

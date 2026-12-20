@@ -1,7 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/repositories/bookmarks/bookmark_repository.dart';
 import '../data/repositories/progress/reading_progress_repository.dart';
+import '../data/services/file_storage_service.dart';
+import '../data/services/thumbnail_service.dart';
+import '../ui/core/l10n/app_strings.dart';
 import '../data/repositories/stats/reading_stats_repository.dart';
 import '../data/services/file_picker_service.dart';
 import '../domain/models/lecture.dart';
@@ -74,6 +80,50 @@ abstract final class AppNavigator {
     );
   }
 
+  static Future<void> _upgradeWord(BuildContext context, Lecture book) async {
+    final bookmarks = context.read<BookmarkRepository>();
+    if (!bookmarks.isLoaded) await bookmarks.load();
+    final previews = FileStorageService.previews;
+    final upgrade = await previews.needsUpgrade(
+      book,
+      bookmarked: bookmarks.all.any((b) => b.lectureId == book.id),
+    );
+    if (!upgrade || !context.mounted) return;
+    final navigator = Navigator.of(context);
+    final dialog = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    navigator.push(dialog);
+    try {
+      await previews.create(book.filePath);
+      await ThumbnailService.instance.evict(book.readerPath);
+      final dir = File(book.filePath).parent;
+      final cache = Directory('${dir.path}/quickstudy_ocr/${book.id}');
+      if (await cache.exists()) await cache.delete(recursive: true);
+    } catch (error) {
+      debugPrint('Word preview upgrade failed: $error');
+      if (context.mounted) {
+        final ar = AppStrings.of(context).isArabic;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              ar
+                  ? 'تعذّر تحديث التنسيق. ستُفتح النسخة السابقة.'
+                  : 'Could not refresh formatting. Opening the previous copy.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (navigator.mounted && dialog.isActive) navigator.removeRoute(dialog);
+    }
+  }
+
   // page: فتح صفحة محددة (من علامة مرجعية) بدل آخر صفحة مقروءة
   // noteId: علامة مذكرة، فتُفتح المذكرة نفسها على صفحتها (PDF)
   static Future<void> openDocument(
@@ -107,7 +157,11 @@ abstract final class AppNavigator {
     }
 
     // العارض يفتح PDF فقط (رفع الصور أُلغي، والعارض القديم حُذف)
-    if (!lecture.isPdf) return;
+    if (!lecture.usesPdfReader) return;
+    if (lecture.isWord) {
+      await _upgradeWord(context, lecture);
+      if (!context.mounted) return;
+    }
 
     // ملفات PDF تفتح على آخر صفحة مقروءة، وتسجّل تقدمها
     final progress = context.read<ReadingProgressRepository>();
@@ -131,7 +185,7 @@ abstract final class AppNavigator {
           child: PdfReaderScreen(
             fileId: lecture.id,
             fileName: lecture.name,
-            filePath: lecture.filePath,
+            filePath: lecture.readerPath,
             initialPage: page ?? progress.progressFor(lecture.id)?.page,
             onPageChanged: record,
             openNoteId: noteId,

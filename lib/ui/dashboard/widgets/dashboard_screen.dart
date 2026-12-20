@@ -31,7 +31,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   // ظهور الأقسام بالتتابع مرة واحدة عند فتح التطبيق
   late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 360),
   );
 
   @override
@@ -48,10 +48,10 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _enter(int order, Widget child) {
     final start = (order * 0.12).clamp(0.0, 0.6);
-    final curve = CurvedAnimation(
-      parent: _intro,
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final curve = _intro.drive(CurveTween(
       curve: Interval(start, start + 0.4, curve: Curves.easeOutCubic),
-    );
+    ));
     return FadeTransition(
       opacity: curve,
       child: SlideTransition(

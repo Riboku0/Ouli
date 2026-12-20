@@ -1,10 +1,18 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'word_preview.dart';
+
 // كل التعامل مع ملفات مجلد التطبيق في مكان واحد.
 class FileStorageService {
+  static final previews = WordPreview((source, output) async {
+    await const MethodChannel('ouli/pdf_open')
+        .invokeMethod<void>('renderWord', {'path': source, 'output': output});
+  });
+
   Future<Directory> _documents() => getApplicationDocumentsDirectory();
 
   // نسخ ملف من الهاتف إلى مجلد التطبيق (الأصل لا يتغير)
@@ -16,6 +24,9 @@ class FileStorageService {
 
     try {
       await File(sourcePath).copy(savedPath);
+      if (_word(savedPath)) {
+        await previews.create(savedPath);
+      }
       return savedPath;
     } catch (_) {
       await deleteIfExists(savedPath);
@@ -23,11 +34,24 @@ class FileStorageService {
     }
   }
 
+  bool _word(String path) =>
+      const {'.doc', '.docx'}.contains(p.extension(path).toLowerCase());
+
   Future<bool> exists(String path) => File(path).exists();
+
+  Future<int?> fileSizeIfPresent(String path) async {
+    final stat = await FileStat.stat(path);
+    return stat.type == FileSystemEntityType.file ? stat.size : null;
+  }
 
   Future<int> sizeOf(String path) => File(path).length();
 
   Future<void> deleteIfExists(String path) async {
+    if (_word(path)) {
+      await deleteIfExists('$path.pdf');
+      await deleteIfExists(WordPreview.marker(path));
+      await deleteIfExists('$path.partial.pdf');
+    }
     final file = File(path);
     if (await file.exists()) await file.delete();
   }

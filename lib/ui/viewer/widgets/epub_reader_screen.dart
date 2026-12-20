@@ -55,7 +55,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
   ReaderSettings get _settings => _reader.settings;
   Color get _paper => _settings.paperColor;
   Color get _ink => _settings.inkColor;
-  EpubTheme get _theme => EpubTheme.custom(
+  EpubTheme get _theme => _settings.background == ReaderBackground.classic
+      ? EpubTheme.custom(customCss: {
+          'html': {'text-rendering': 'optimizeLegibility'},
+        })
+      : EpubTheme.custom(
     backgroundDecoration: BoxDecoration(color: _paper),
     foregroundColor: _ink,
     customCss: {

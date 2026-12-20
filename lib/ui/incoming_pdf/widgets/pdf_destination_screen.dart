@@ -269,6 +269,7 @@ class _OwlGuide extends StatelessWidget {
                     child: Image.asset(
                       'assets/owl/ouli_thinking.png',
                       cacheWidth: 400,
+                      errorBuilder: _fallbackOwl,
                     ),
                   ),
                 ),
@@ -282,6 +283,7 @@ class _OwlGuide extends StatelessWidget {
                     child: Image.asset(
                       'assets/owl/ouli_pointing.png',
                       cacheWidth: 400,
+                      errorBuilder: _fallbackOwl,
                     ),
                   ),
                 ),
@@ -293,6 +295,15 @@ class _OwlGuide extends StatelessWidget {
     );
   }
 }
+
+Widget _fallbackOwl(BuildContext context, Object error, StackTrace? stack) =>
+    Image.asset(
+      owlSaluteImage,
+      cacheWidth: 320,
+      errorBuilder: (_, _, _) => Center(
+        child: AppIcon(AppIcons.pdf, size: 52, color: StudyTone.purple),
+      ),
+    );
 
 class _DestinationButton extends StatefulWidget {
   const _DestinationButton({
@@ -439,7 +450,7 @@ class _PdfFileLabel extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'PDF',
+                    name.split('.').last.toUpperCase(),
                     style: AppText.caption.copyWith(color: AppColors.muted),
                   ),
                 ],
@@ -515,85 +526,110 @@ class _IncomingStudyScreenState extends State<_IncomingStudyScreen> {
       canPop: !_busy,
       child: StudyScaffold(
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(21, 12, 21, 30),
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: CircleAction(
-                  icon: AppIcons.previous,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: () {
-                    if (!_busy) Navigator.of(context).pop();
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(s.incomingPdfChooseSubject, style: AppText.display),
-              const SizedBox(height: 5),
-              Text(
-                s.incomingPdfStudyHint,
-                style: AppText.body.copyWith(color: AppColors.muted),
-              ),
-              const SizedBox(height: 21),
-              _PdfFileLabel(name: widget.name),
-              if (_busy) const LinearProgressIndicator(minHeight: 2),
-              const SizedBox(height: 12),
-              FutureBuilder<Result<void>>(
-                future: _loading,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.data is Err<void>) {
-                    return TextButton(
-                      onPressed: () =>
-                          setState(() => _loading = subjects.load()),
-                      child: Text(s.filesNotSaved),
-                    );
-                  }
-                  return ListenableBuilder(
-                    listenable: subjects,
-                    builder: (context, _) => Column(
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(21, 12, 21, 30),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverList.list(
                       children: [
-                        for (final subject in subjects.subjects)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: AppIcon(
-                              AppIcons.study,
-                              color: StudyTone.purple,
-                            ),
-                            title: Text(
-                              subject.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: AppIcon(
-                              AppIcons.chevron,
-                              color: StudyTone.purple,
-                            ),
-                            onTap: _busy
-                                ? null
-                                : () => _save(subjectId: subject.id),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: CircleAction(
+                            icon: AppIcons.previous,
+                            tooltip: MaterialLocalizations.of(context)
+                                .backButtonTooltip,
+                            onPressed: () {
+                              if (!_busy) Navigator.of(context).pop();
+                            },
                           ),
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: AppIcon(
-                            AppIcons.add,
-                            color: StudyTone.purple,
-                          ),
-                          title: Text(
-                            s.newSubject,
-                            style: AppText.headline.copyWith(
-                              color: StudyTone.purple,
-                            ),
-                          ),
-                          onTap: _busy ? null : _newSubject,
                         ),
+                        const SizedBox(height: 16),
+                        Text(
+                          s.incomingPdfChooseSubject,
+                          style: AppText.display,
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          s.incomingPdfStudyHint,
+                          style: AppText.body.copyWith(color: AppColors.muted),
+                        ),
+                        const SizedBox(height: 21),
+                        _PdfFileLabel(name: widget.name),
+                        if (_busy) const LinearProgressIndicator(minHeight: 2),
+                        const SizedBox(height: 12),
                       ],
                     ),
-                  );
-                },
+                    FutureBuilder<Result<void>>(
+                      future: _loading,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const SliverToBoxAdapter(
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        if (snapshot.data is Err<void>) {
+                          return SliverToBoxAdapter(
+                            child: TextButton(
+                              onPressed: () =>
+                                  setState(() => _loading = subjects.load()),
+                              child: Text(s.filesNotSaved),
+                            ),
+                          );
+                        }
+                        return ListenableBuilder(
+                          listenable: subjects,
+                          builder: (context, _) {
+                            final items = subjects.subjects;
+                            return SliverList.builder(
+                              itemCount: items.length + 1,
+                              itemBuilder: (context, index) {
+                                if (index < items.length) {
+                                  final subject = items[index];
+                                  return ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: AppIcon(
+                                      AppIcons.study,
+                                      color: StudyTone.purple,
+                                    ),
+                                    title: Text(
+                                      subject.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    trailing: AppIcon(
+                                      AppIcons.chevron,
+                                      color: StudyTone.purple,
+                                    ),
+                                    onTap: _busy
+                                        ? null
+                                        : () => _save(subjectId: subject.id),
+                                  );
+                                }
+                                return ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: AppIcon(
+                                    AppIcons.add,
+                                    color: StudyTone.purple,
+                                  ),
+                                  title: Text(
+                                    s.newSubject,
+                                    style: AppText.headline.copyWith(
+                                      color: StudyTone.purple,
+                                    ),
+                                  ),
+                                  onTap: _busy ? null : _newSubject,
+                                );
+                              },
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

@@ -6,15 +6,19 @@ import 'package:sqflite/sqflite.dart';
 class DatabaseService {
   static const String _fileName = 'quickstudy.db';
 
-  Database? _database;
+  Future<Database>? _opening;
 
-  Future<Database> _open() async {
-    final existing = _database;
-    if (existing != null) return existing;
+  Future<Database> _open() => _opening ??= _connect().catchError(
+    (Object error, StackTrace stack) {
+      _opening = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
 
+  Future<Database> _connect() async {
     final path = join(await getDatabasesPath(), _fileName);
 
-    final db = await openDatabase(
+    return openDatabase(
       path,
       // النسخة 2: المواد والشباتر. 3: مكان الملف (مكتبة / مذاكرة). 4: أيقونة المادة وصورة غلافها. 5: تصنيف الكتاب
       version: 5,
@@ -55,8 +59,6 @@ class DatabaseService {
       },
     );
 
-    _database = db;
-    return db;
   }
 
   // كل ملف PDF في مادة واحدة فقط (lectureId UNIQUE)
@@ -247,7 +249,7 @@ class DatabaseService {
       final lecture = await insertLecture(
         name: name,
         filePath: filePath,
-        fileType: 'pdf',
+        fileType: name.split('.').last.toLowerCase(),
         dateAdded: dateAdded,
         origin: 'study',
         transaction: txn,

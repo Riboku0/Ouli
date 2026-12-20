@@ -9,12 +9,11 @@ import '../../core/themes/app_icons.dart';
 import '../../core/ui/app_icon.dart';
 import 'reader_chrome.dart';
 
-// ألوان القراءة في مكان واحد: كل خلفية ولون نصها (مواصفات المستخدم 22 أكتوبر:
-// هادئة للقراءة الطويلة، بلا أبيض حاد ولا أسود صرف). العارضان يرسمان الصفحة
-// بتحويل خطي: أبيض الصفحة ← الخلفية، وأسودها ← النص.
+// نبقي اسم classic للتوافق مع الإعدادات المحفوظة. الأبيض والأسود يعطّلان
+// مرشّح صفحات PDF، فتظهر ألوان المستند الأصلية حتى لو كانت ورقته ملوّنة.
 extension ReaderBackgroundColor on ReaderBackground {
   Color get color => switch (this) {
-    ReaderBackground.classic => const Color(0xFFF3E8D5), // Warm Ivory
+    ReaderBackground.classic => Colors.white,
     ReaderBackground.green => const Color(0xFFDFEBDD), // Sage Mist
     ReaderBackground.blue => const Color(0xFFDFEAF2), // Powder Blue
     ReaderBackground.light => const Color(0xFFF2F0E9), // Soft Paper
@@ -24,7 +23,7 @@ extension ReaderBackgroundColor on ReaderBackground {
 
   // لون النص المناسب لكل خلفية
   Color get ink => switch (this) {
-    ReaderBackground.classic => const Color(0xFF393025),
+    ReaderBackground.classic => Colors.black,
     ReaderBackground.green => const Color(0xFF2D3B32),
     ReaderBackground.blue => const Color(0xFF2C3946),
     ReaderBackground.light => const Color(0xFF33322F),

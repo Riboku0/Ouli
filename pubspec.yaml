@@ -61,6 +61,8 @@ dependencies:
   record: ^7.1.2
   just_audio: ^0.10.6
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   flutter_test:
     sdk: flutter
 
@@ -94,7 +96,11 @@ flutter:
     - assets/backgrounds/
     - assets/avatars/
     - assets/scene/
-    - assets/owl/
+    - assets/owl/owl_night.webp
+    - assets/owl/owl_salute.webp
+    - assets/owl/owl_waiting.webp
+    - assets/owl/ouli_thinking.png
+    - assets/owl/ouli_pointing.png
 
   shaders:
     - shaders/scene_tint.frag
@@ -135,3 +141,4 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+

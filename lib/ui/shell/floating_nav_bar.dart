@@ -5,6 +5,9 @@ import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../core/ui/core_ui.dart';
 
+const tabMotionDuration = Duration(milliseconds: 330);
+const Curve tabMotionCurve = Curves.easeOutCubic;
+
 class NavItem {
   const NavItem(this.icon, this.label);
 
@@ -81,8 +84,9 @@ class _FloatingNavBarState extends State<FloatingNavBar> {
             builder: (context, constraints) {
               final width = constraints.maxWidth;
               final cell = (width - _pad * 2) / _count;
-              final dragging = _drag != null;
-              final pos = _drag ?? _visual(widget.index).toDouble();
+              final dragging =
+                  _drag != null || MediaQuery.disableAnimationsOf(context);
+              final target = _drag ?? _visual(widget.index).toDouble();
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -107,9 +111,9 @@ class _FloatingNavBarState extends State<FloatingNavBar> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(_height / 2),
-                    // blur أخف (كان 24): كان أثقل ما يُرسم في كل إطار أثناء التمرير
+                    // blur أخف: كان أثقل ما يُرسم في كل إطار أثناء التمرير
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                      filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
                       child: Container(
                         height: _height,
                         decoration: BoxDecoration(
@@ -128,54 +132,59 @@ class _FloatingNavBarState extends State<FloatingNavBar> {
                         // الترتيب المرئي من اليسار دائمًا، والتحويل للعربية يتم أعلاه
                         child: Directionality(
                           textDirection: TextDirection.ltr,
-                          child: Stack(
-                            children: [
-                              // المؤشر الأصفر المنزلق
-                              AnimatedPositioned(
-                                duration: dragging
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 280),
-                                curve: Curves.easeOutCubic,
-                                left: _pad + pos * cell,
-                                top: _pad,
-                                width: cell,
-                                height: _height - _pad * 2,
-                                // مؤشر خفيف بلا توهج بلون الثيم المختار
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: StudyTone.purple.withValues(
-                                      alpha: dark ? 0.26 : 0.16,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      (_height - _pad * 2) / 2,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: target),
+                            duration: dragging
+                                ? Duration.zero
+                                : tabMotionDuration,
+                            curve: tabMotionCurve,
+                            builder: (context, pos, _) => Stack(
+                              children: [
+                                Positioned(
+                                  left: _pad,
+                                  top: _pad,
+                                  width: cell,
+                                  height: _height - _pad * 2,
+                                  child: Transform.translate(
+                                    offset: Offset(pos * cell, 0),
+                                    // مؤشر خفيف بلا توهج بلون الثيم المختار
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: StudyTone.purple.withValues(
+                                          alpha: dark ? 0.26 : 0.16,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          (_height - _pad * 2) / 2,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(_pad),
-                                child: Row(
-                                  children: [
-                                    for (var i = 0; i < _count; i++)
-                                      Expanded(
-                                        child: Directionality(
-                                          // النص داخل الخانة بلغة التطبيق
-                                          textDirection: _rtl
-                                              ? TextDirection.rtl
-                                              : TextDirection.ltr,
-                                          child: _NavCell(
-                                            item: widget.items[_visual(i)],
-                                            selected:
-                                                _visual(i) == widget.index,
-                                            closeness: (1 - (pos - i).abs())
-                                                .clamp(0.0, 1.0),
+                                Padding(
+                                  padding: const EdgeInsets.all(_pad),
+                                  child: Row(
+                                    children: [
+                                      for (var i = 0; i < _count; i++)
+                                        Expanded(
+                                          child: Directionality(
+                                            // النص داخل الخانة بلغة التطبيق
+                                            textDirection: _rtl
+                                                ? TextDirection.rtl
+                                                : TextDirection.ltr,
+                                            child: _NavCell(
+                                              item: widget.items[_visual(i)],
+                                              selected:
+                                                  _visual(i) == widget.index,
+                                              closeness: (1 - (pos - i).abs())
+                                                  .clamp(0.0, 1.0),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -212,7 +221,6 @@ class _NavCell extends StatelessWidget {
         ? Color.lerp(StudyTone.purple, Colors.white, 0.3)!
         : Color.lerp(StudyTone.purple, Colors.black, 0.18)!;
     final color = Color.lerp(idle, on, closeness)!;
-    final active = closeness > 0.5;
 
     return Semantics(
       button: true,
@@ -228,7 +236,7 @@ class _NavCell extends StatelessWidget {
               item.icon,
               size: 24,
               color: color,
-              strokeWidth: active ? 2.0 : 1.6,
+              strokeWidth: 1.6 + 0.4 * closeness,
             ),
           ),
           const SizedBox(height: 3),
@@ -236,7 +244,11 @@ class _NavCell extends StatelessWidget {
             item.label,
             style: TextStyle(
               fontSize: 10.5,
-              fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+              fontWeight: FontWeight.lerp(
+                FontWeight.w500,
+                FontWeight.w800,
+                closeness,
+              ),
               color: color,
             ),
           ),

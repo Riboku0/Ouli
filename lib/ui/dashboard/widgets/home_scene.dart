@@ -207,8 +207,16 @@ class _SceneArt {
   static Future<_SceneArt> load() async {
     Future<ui.Image> image(String path) async {
       final data = await rootBundle.load(path);
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      return (await codec.getNextFrame()).image;
+        final codec = await ui.instantiateImageCodec(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          targetWidth: 1440,
+          allowUpscaling: false,
+        );
+        try {
+          return (await codec.getNextFrame()).image;
+        } finally {
+          codec.dispose();
+        }
     }
 
     ui.FragmentProgram? program;
@@ -379,7 +387,9 @@ class _ArtPainter extends CustomPainter {
       return;
     }
     // بلا شيدر: الصورتان كما هما بالتدرج
-    final src = Rect.fromLTWH(0, 0, _artW, _artH);
+    final src = Rect.fromLTWH(
+      0, 0, art.day.width.toDouble(), art.day.height.toDouble(),
+    );
     final paint = Paint()..filterQuality = FilterQuality.medium;
     canvas.drawImageRect(art.day, src, rect, paint);
     if (p.nightness > 0) {

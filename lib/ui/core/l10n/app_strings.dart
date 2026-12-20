@@ -565,7 +565,7 @@ class _En extends AppStrings {
   @override List<String> get nightBackgrounds =>
       const ['Obsidian', 'Ink', 'Olive Smoke', 'Mocha'];
   @override List<String> get readerBackgrounds =>
-      const ['Classic', 'Green', 'Blue', 'Light', 'Warm', 'Obsidian'];
+      const ['Original', 'Green', 'Blue', 'Light', 'Warm', 'Obsidian'];
   @override String get nightMode => 'Night mode';
   @override String get resetSettings => 'Reset settings';
   @override List<String> get markStyles =>
@@ -738,7 +738,7 @@ class _En extends AppStrings {
   @override String get noCategory => 'No category';
   @override String get addBookTitle => 'Add a book';
   @override String get bookFile => 'File';
-  @override String get chooseFile => 'Choose a PDF or EPUB file';
+  @override String get chooseFile => 'Choose a PDF, Word or EPUB file';
   @override String get changeFile => 'Change';
   @override String get bookName => 'Book name';
   @override String get newCategory => 'New category';
@@ -753,8 +753,8 @@ class _En extends AppStrings {
   @override String get incomingPdfAsBook => "Add as a book";
   @override String get incomingPdfAsChapter => "Add to a subject";
   @override String get incomingPdfChooseSubject => "Choose a subject";
-  @override String get incomingPdfStudyHint => "Choose a subject to add the PDF and open the reader.";
-  @override String get incomingPdfUnavailable => "Couldn’t read this PDF. Open it from your files again.";
+  @override String get incomingPdfStudyHint => "Choose a subject to add the file and open the reader.";
+  @override String get incomingPdfUnavailable => "Couldn’t read this file. Open it from your files again.";
   @override String get tableOfContents => 'Contents';
   @override String get textSize => 'Text size';
   @override String get noContents => 'This book has no table of contents.';
@@ -777,13 +777,13 @@ class _En extends AppStrings {
   @override String deleteSubjectBody(String name) =>
       '"$name" and all its chapter files will be deleted.';
   @override String get noSubjectsTitle => 'No subjects yet';
-  @override String get noSubjectsBody => 'Create a subject, then add its chapters from your PDF files.';
+  @override String get noSubjectsBody => 'Create a subject, then add its chapters from your documents.';
   @override String chapters(int n) =>
       n == 0 ? 'No chapters yet' : _n(n, 'chapter', 'chapters');
   @override String chapterN(int i) => 'Chapter $i';
   @override String get addChapter => 'Add chapter';
   @override String get noChaptersTitle => 'No chapters yet';
-  @override String get noChaptersBody => 'Upload a PDF for each chapter. These files stay in Study and do not appear in the Library.';
+  @override String get noChaptersBody => 'Upload a document for each chapter. These files stay in Study and do not appear in the Library.';
   @override String get renameChapter => 'Rename';
   @override String get chapterName => 'Chapter name';
   @override String get removeFromSubject => 'Delete chapter';
@@ -1056,7 +1056,7 @@ class _Ar extends AppStrings {
   @override List<String> get nightBackgrounds =>
       const ['أوبسيديان', 'حبر', 'زيتوني دخاني', 'موكا'];
   @override List<String> get readerBackgrounds =>
-      const ['كلاسيكي', 'أخضر', 'أزرق', 'فاتح', 'دافئ', 'Obsidian'];
+      const ['الأصلي', 'أخضر', 'أزرق', 'فاتح', 'دافئ', 'Obsidian'];
   @override String get nightMode => 'الوضع الليلي';
   @override String get resetSettings => 'إعادة ضبط الإعدادات';
   @override List<String> get markStyles =>
@@ -1229,7 +1229,7 @@ class _Ar extends AppStrings {
   @override String get noCategory => 'بلا تصنيف';
   @override String get addBookTitle => 'إضافة كتاب';
   @override String get bookFile => 'الملف';
-  @override String get chooseFile => 'اختر ملف PDF أو EPUB';
+  @override String get chooseFile => 'اختر ملف PDF أو Word أو EPUB';
   @override String get changeFile => 'تغيير';
   @override String get bookName => 'اسم الكتاب';
   @override String get newCategory => 'تصنيف جديد';
@@ -1245,7 +1245,7 @@ class _Ar extends AppStrings {
   @override String get incomingPdfAsChapter => "أضفه لمادة";
   @override String get incomingPdfChooseSubject => "اختر المادة";
   @override String get incomingPdfStudyHint => "بمجرد اختيار المادة، ينضاف الملف ويفتح القارئ.";
-  @override String get incomingPdfUnavailable => "تعذّر قراءة ملف PDF. افتحه مرة ثانية من تطبيق الملفات.";
+  @override String get incomingPdfUnavailable => "تعذّر قراءة الملف. افتحه مرة ثانية من تطبيق الملفات.";
   @override String get tableOfContents => 'الفهرس';
   @override String get textSize => 'حجم الخط';
   @override String get noContents => 'لا فهرس في هذا الكتاب.';
@@ -1269,13 +1269,13 @@ class _Ar extends AppStrings {
   @override String deleteSubjectBody(String name) =>
       'ستُحذف "$name" وكل ملفات شباترها.';
   @override String get noSubjectsTitle => 'لا توجد مواد بعد';
-  @override String get noSubjectsBody => 'أنشئ مادة، ثم أضف شباترها من ملفات PDF.';
+  @override String get noSubjectsBody => 'أنشئ مادة، ثم أضف شباترها من ملفاتك.';
   @override String chapters(int n) =>
       n == 0 ? 'لا شباتر بعد' : _n(n, 'شابتر واحد', 'شابتران', 'شباتر', 'شابتر');
   @override String chapterN(int i) => 'الشابتر $i';
   @override String get addChapter => 'إضافة شابتر';
   @override String get noChaptersTitle => 'لا توجد شباتر بعد';
-  @override String get noChaptersBody => 'ارفع ملف PDF لكل شابتر. ملفات المذاكرة تبقى هنا ولا تظهر في المكتبة.';
+  @override String get noChaptersBody => 'ارفع ملفًا لكل شابتر. ملفات المذاكرة تبقى هنا ولا تظهر في المكتبة.';
   @override String get renameChapter => 'تغيير الاسم';
   @override String get chapterName => 'اسم الشابتر';
   @override String get removeFromSubject => 'حذف الشابتر';

@@ -1,24 +1,11 @@
-import 'pack'
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    ''
-    'age:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'config/dependencies.dart';
 import 'data/repositories/settings/settings_repository.dart';
+import 'data/services/thumbnail_service.dart';
 import 'ui/core/themes/app_theme.dart';
 import 'ui/core/themes/study_tone.dart';
 import 'ui/incoming_pdf/widgets/incoming_pdf_gate.dart';
@@ -60,6 +47,8 @@ class _QuickStudyAppState extends State<QuickStudyApp>
   ThemeData? _theme;
   Brightness? _builtFor;
   AppAccent? _builtAccent;
+  AppLanguageChoice? _builtLanguage;
+  bool _refreshPending = false;
 
   @override
   void initState() {
@@ -78,6 +67,9 @@ class _QuickStudyAppState extends State<QuickStudyApp>
 
   // تغيّر وضع الهاتف (فاتح/داكن) أثناء فتح التطبيق
   @override
+  void didHaveMemoryPressure() => ThumbnailService.instance.clearMemory();
+
+  @override
   void didChangePlatformBrightness() => _onSettingsChanged();
 
   // يعود الشريط العلوي عند الرجوع للتطبيق من الخلفية، فنخفيه من جديد
@@ -88,10 +80,20 @@ class _QuickStudyAppState extends State<QuickStudyApp>
 
   void _onSettingsChanged() {
     if (!mounted) return;
+    if (_theme != null &&
+        _builtFor == _brightness() &&
+        _builtAccent == _settings.accent &&
+        _builtLanguage == _settings.language) {
+      return;
+    }
     setState(() {});
+    // On first load there is no previously themed subtree to refresh.
+    if (_theme == null || _refreshPending) return;
+    _refreshPending = true;
     // بعض الويدجت ثابتة (const) ولا تعيد البناء وحدها،
     // فنعلّم كل الشجرة لإعادة البناء بعد تغيير الألوان أو اللغة.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshPending = false;
       if (mounted) _rebuildAll(context);
     });
   }
@@ -136,6 +138,7 @@ class _QuickStudyAppState extends State<QuickStudyApp>
     }
 
     final brightness = _brightness();
+    _builtLanguage = _settings.language;
     // الثيم (لون التطبيق) قبل بناء الشجرة، مثل AppColors.use
     StudyTone.use(_settings.accent);
     if (_theme == null ||

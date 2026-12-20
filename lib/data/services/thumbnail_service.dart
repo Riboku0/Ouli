@@ -1,12 +1,47 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show compute, debugPrint;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:printing/printing.dart' show Printing;
+import 'package:pdfrx/pdfrx.dart';
+
+class ThumbnailCache {
+  ThumbnailCache({this.maxBytes = 8 * 1024 * 1024, this.maxEntries = 64});
+  final int maxBytes;
+  final int maxEntries;
+  final Map<String, Uint8List> _entries = {};
+  int _bytes = 0;
+
+  Uint8List? operator [](String key) {
+    final value = _entries.remove(key);
+    if (value != null) _entries[key] = value;
+    return value;
+  }
+
+  void operator []=(String key, Uint8List value) {
+    remove(key);
+    if (value.length > maxBytes || maxEntries <= 0) return;
+    while (_entries.length >= maxEntries || _bytes + value.length > maxBytes) {
+      remove(_entries.keys.first);
+    }
+    _entries[key] = value;
+    _bytes += value.length;
+  }
+
+  void remove(String key) {
+    _bytes -= _entries.remove(key)?.length ?? 0;
+  }
+
+  void clear() {
+    _entries.clear();
+    _bytes = 0;
+  }
+}
 
 // معاينة الصفحة الأولى من ملفات PDF.
 // تُرسم مرة واحدة بدقة منخفضة، ثم تُحفظ في الذاكرة وفي مجلد مؤقت،
@@ -19,7 +54,8 @@ class ThumbnailService {
 
   static const double _dpi = 56; // كافية لمعاينة صغيرة وخفيفة
 
-  final Map<String, Uint8List> _memory = {};
+  final _memory = ThumbnailCache();
+  void clearMemory() => _memory.clear();
   final Map<String, Future<Uint8List?>> _inFlight = {};
 
   // طابور: صفحة واحدة تُرسم في كل مرة حتى لا تتجمد الواجهة
@@ -49,9 +85,21 @@ class ThumbnailService {
 
   Future<Uint8List?> _loadEpubCover(String epubPath) async {
     try {
-      final source = File(epubPath);
-      if (!await source.exists()) return null;
-      final archive = ZipDecoder().decodeBytes(await source.readAsBytes());
+      final result = _queue.then((_) => compute(_extractCover, epubPath));
+      _queue = result.then((_) {}, onError: (_) {});
+      final bytes = await result;
+      if (bytes != null) _memory[epubPath] = bytes;
+      return bytes;
+    } catch (e) {
+      debugPrint('[Thumbnail] EPUB cover failed: $e');
+      return null;
+    }
+  }
+
+  static Uint8List? _extractCover(String epubPath) {
+    final input = InputFileStream(epubPath);
+    try {
+      final archive = ZipDecoder().decodeStream(input);
       final container = archive.findFile('META-INF/container.xml');
       if (container == null) return null;
       final containerXml = String.fromCharCodes(container.content as List<int>);
@@ -66,10 +114,10 @@ class ThumbnailService {
         r'''<meta\b[^>]*name\s*=\s*["']cover["'][^>]*content\s*=\s*["']([^"']+)["']''',
         caseSensitive: false,
       ).firstMatch(opf)?.group(1);
-      final manifest = RegExp(r'''<item\b[^>]*>''', caseSensitive: false)
-          .allMatches(opf)
-          .map((m) => m.group(0)!)
-          .toList();
+      final manifest = RegExp(
+        r'''<item\b[^>]*>''',
+        caseSensitive: false,
+      ).allMatches(opf).map((m) => m.group(0)!).toList();
       String? href;
       for (final item in manifest) {
         final id = RegExp(r'''\bid\s*=\s*["']([^"']+)["']''')
@@ -78,7 +126,8 @@ class ThumbnailService {
         final properties = RegExp(r'''\bproperties\s*=\s*["']([^"']+)["']''')
             .firstMatch(item)
             ?.group(1);
-        if (id == coverId || (properties?.split(' ').contains('cover-image') ?? false)) {
+        if ((coverId != null && id == coverId) ||
+            (properties?.split(' ').contains('cover-image') ?? false)) {
           href = RegExp(r'''\bhref\s*=\s*["']([^"']+)["']''')
               .firstMatch(item)
               ?.group(1);
@@ -86,17 +135,16 @@ class ThumbnailService {
         }
       }
       if (href == null) return null;
-      final coverPath = p.normalize(p.join(p.dirname(root), Uri.decodeComponent(href)))
+      final coverPath = p
+          .normalize(p.join(p.dirname(root), Uri.decodeComponent(href)))
           .replaceAll('\\', '/');
       final cover = archive.findFile(coverPath);
-      if (cover == null) return null;
+      if (cover == null || cover.size > 16 * 1024 * 1024) return null;
       final bytes = Uint8List.fromList(cover.content as List<int>);
       if (bytes.isEmpty) return null;
-      _memory[epubPath] = bytes;
       return bytes;
-    } catch (e, st) {
-      debugPrint('[Thumbnail] EPUB cover failed for $epubPath: $e\n$st');
-      return null;
+    } finally {
+      input.closeSync();
     }
   }
 
@@ -132,39 +180,56 @@ class ThumbnailService {
 
   Future<Uint8List?> _render(String pdfPath, File cacheFile) async {
     try {
-      final source = File(pdfPath);
-      if (!await source.exists()) {
-        debugPrint('[Thumbnail] file not found: $pdfPath');
-        return null;
+      final png = await _firstPagePng(pdfPath);
+      if (png == null || !_isPng(png)) return null;
+      _memory[pdfPath] = png;
+      try {
+        await cacheFile.parent.create(recursive: true);
+        await cacheFile.writeAsBytes(png);
+      } catch (_) {
+        // التخزين المؤقت اختياري
       }
-
-      final bytes = await source.readAsBytes();
-
-      await for (final page in Printing.raster(bytes, pages: [0], dpi: _dpi)) {
-        final png = await page.toPng();
-        if (!_isPng(png)) {
-          debugPrint('[Thumbnail] empty render: $pdfPath');
-          return null;
-        }
-        _memory[pdfPath] = png;
-
-        try {
-          await cacheFile.parent.create(recursive: true);
-          await cacheFile.writeAsBytes(png, flush: true);
-        } catch (_) {
-          // التخزين المؤقت اختياري
-        }
-
-        return png;
-      }
+      return png;
     } catch (e, st) {
       // ملف تالف أو غير قابل للرسم: تظهر أيقونة بدل المعاينة
       debugPrint('[Thumbnail] render failed for $pdfPath: $e\n$st');
       return null;
     }
+  }
 
-    debugPrint('[Thumbnail] no pages rendered: $pdfPath');
-    return null;
+  static Future<Uint8List?> _firstPagePng(String path) async {
+    await pdfrxFlutterInitialize();
+    final document = await PdfDocument.openFile(
+      path,
+      useProgressiveLoading: true,
+    );
+    try {
+      if (document.pages.isEmpty) return null;
+      final page = document.pages.first;
+      final scale = math.min(
+        _dpi / 72,
+        720 / math.max(page.width, page.height),
+      );
+      final raster = await page.render(
+        fullWidth: page.width * scale,
+        fullHeight: page.height * scale,
+        backgroundColor: 0xffffffff,
+      );
+      if (raster == null) return null;
+      try {
+        final image = await raster.createImage();
+        try {
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          return bytes == null ? null : Uint8List.sublistView(bytes);
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        raster.dispose();
+      }
+    } finally {
+      await document.dispose();
+    }
   }
 
   // معاينة لم تُفتح كصورة: نحذفها من الذاكرة والقرص لتُرسم من جديد
