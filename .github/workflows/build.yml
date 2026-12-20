@@ -21,9 +21,21 @@ jobs:
 
       - run: flutter pub get
 
-      - run: flutter build apk --release
+      - run: flutter build apk --release --target-platform android-arm64 --split-per-abi
+
+      - name: Verify ARM64 APK
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          apk = "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          with zipfile.ZipFile(apk) as package:
+              abis = {p.split("/")[1] for p in package.namelist() if p.startswith("lib/") and p.endswith(".so")}
+              if abis != {"arm64-v8a"}:
+                  raise SystemExit(f"Unexpected ABIs: {abis}")
+          print(f"::notice title=Verified ARM64 APK::{os.path.getsize(apk)} bytes")
+          PY
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Android-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: Ouli-ARM64
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
