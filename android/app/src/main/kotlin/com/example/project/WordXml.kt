@@ -5,7 +5,7 @@ import org.xmlpull.v1.XmlPullParser
 import java.util.zip.ZipFile
 
 /** Read just the requested subtrees, so the whole document never needs a DOM. */
-internal class WordXml(private val zip: ZipFile) {
+internal class WordXml(private val zip: ZipFile, private val folder: String = "word") {
     class Node(val name: String, val attrs: Map<String, String>) {
         val children = ArrayList<Node>()
         var text = ""
@@ -21,7 +21,7 @@ internal class WordXml(private val zip: ZipFile) {
     }
 
     fun scan(file: String, vararg tags: String, consume: (Node) -> Unit) {
-        val entry = zip.getEntry("word/$file") ?: return
+        val entry = zip.getEntry("$folder/$file") ?: return
         val limit = if (file == "document.xml") 24_000_000L else 4_000_000L
         require(entry.size in 1..limit)
         zip.getInputStream(entry).use { stream ->
@@ -38,7 +38,7 @@ internal class WordXml(private val zip: ZipFile) {
                     XmlPullParser.START_TAG -> if (stack.isNotEmpty() || xml.name in tags) {
                         require(++count <= 60000 && xml.attributeCount <= 128)
                         val attrs = (0 until xml.attributeCount).associate {
-                            xml.getAttributeName(it) to xml.getAttributeValue(it)
+                            (if (folder == "ppt" && xml.getAttributeName(it) == "id" && xml.getAttributeNamespace(it).orEmpty().endsWith("/relationships")) "r:id" else xml.getAttributeName(it)) to xml.getAttributeValue(it)
                         }
                         val node = Node(xml.name, attrs)
                         stack.lastOrNull()?.children?.add(node)

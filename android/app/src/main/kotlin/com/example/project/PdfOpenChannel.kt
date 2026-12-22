@@ -26,12 +26,16 @@ internal class PdfOpenChannel(private val activity: Activity) {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "take" -> take(result)
-                    "renderWord" -> {
+                    "renderOffice" -> {
                         val path = call.argument<String>("path")
                         if (path == null || call.argument<String>("output") != "$path.partial.pdf") {
-                            result.error("word_export", "Invalid preview path", null)
+                            result.error("office_export", "Invalid preview path", null)
                         } else work(result) {
-                            WordReader.convert(File(path))
+                            val file = File(path)
+                            when (file.extension.lowercase()) {
+                                "pptx", "ppsx" -> SlideReader.convert(file)
+                                else -> WordReader.convert(file)
+                            }
                             true
                         }
                     }
@@ -49,6 +53,8 @@ internal class PdfOpenChannel(private val activity: Activity) {
     fun receive(intent: Intent?) {
         if (intent == null || intent.action != Intent.ACTION_VIEW) return
         val extension = when (intent.type?.lowercase()) {
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+            "application/vnd.openxmlformats-officedocument.presentationml.slideshow" -> "ppsx"
             "application/msword" -> "doc"
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
             null, "application/pdf" -> "pdf"

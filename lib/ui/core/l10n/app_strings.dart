@@ -738,7 +738,7 @@ class _En extends AppStrings {
   @override String get noCategory => 'No category';
   @override String get addBookTitle => 'Add a book';
   @override String get bookFile => 'File';
-  @override String get chooseFile => 'Choose a PDF, Word or EPUB file';
+  @override String get chooseFile => 'Choose a PDF, Word, PowerPoint or EPUB file';
   @override String get changeFile => 'Change';
   @override String get bookName => 'Book name';
   @override String get newCategory => 'New category';
@@ -1229,7 +1229,7 @@ class _Ar extends AppStrings {
   @override String get noCategory => 'بلا تصنيف';
   @override String get addBookTitle => 'إضافة كتاب';
   @override String get bookFile => 'الملف';
-  @override String get chooseFile => 'اختر ملف PDF أو Word أو EPUB';
+  @override String get chooseFile => 'اختر ملف PDF أو Word أو PowerPoint أو EPUB';
   @override String get changeFile => 'تغيير';
   @override String get bookName => 'اسم الكتاب';
   @override String get newCategory => 'تصنيف جديد';

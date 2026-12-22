@@ -98,8 +98,8 @@ void main() {
     );
   });
 
-  for (final ext in ['doc', 'docx']) {
-    test('Word $ext uses the PDF reader in both destinations', () async {
+  for (final ext in ['doc', 'docx', 'pptx', 'ppsx']) {
+    test('Office $ext uses the PDF reader in both destinations', () async {
       final word = SelectedFile(name: 'درس.${ext.toUpperCase()}', path: 'word');
       expect(FilePickerService.books, contains(ext));
       await books.load();

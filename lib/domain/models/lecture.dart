@@ -18,7 +18,7 @@ class Lecture {
   final int id;
   final String name;
   final String filePath;
-  final String fileType; // pdf / doc / docx / epub / png / jpg / jpeg
+  final String fileType; // pdf / doc / docx / pptx / ppsx / epub / png / jpg / jpeg
   final DateTime? dateAdded;
   final int size; // بالبايت
   final bool exists; // هل الملف ما زال موجودًا في مجلد التطبيق؟
@@ -31,10 +31,12 @@ class Lecture {
   String get type => fileType.toLowerCase();
   bool get isPdf => type == 'pdf';
   bool get isWord => type == 'doc' || type == 'docx';
-  bool get usesPdfReader => isPdf || isWord;
-  String get readerPath => isWord ? '$filePath.pdf' : filePath;
+  bool get isPowerPoint => type == 'pptx' || type == 'ppsx';
+  bool get needsPreview => isWord || isPowerPoint;
+  bool get usesPdfReader => isPdf || needsPreview;
+  String get readerPath => needsPreview ? '$filePath.pdf' : filePath;
   bool get isEpub => type == 'epub';
-  // كتاب يُقرأ في المكتبة أو المذاكرة (PDF أو Word أو EPUB)
+  // كتاب يُقرأ في المكتبة أو المذاكرة (PDF أو Word أو PowerPoint أو EPUB)
   bool get isBook => usesPdfReader || isEpub;
   bool get isImage => const ['png', 'jpg', 'jpeg'].contains(type);
 

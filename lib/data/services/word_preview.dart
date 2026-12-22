@@ -31,7 +31,7 @@ class WordPreview {
       try {
         if (String.fromCharCodes(await header.read(5)) != '%PDF-' ||
             await header.length() < 100) {
-          throw const FormatException('Invalid Word preview');
+          throw const FormatException('Invalid Office preview');
         }
       } finally {
         await header.close();
@@ -45,7 +45,7 @@ class WordPreview {
   }
 
   Future<bool> needsUpgrade(Lecture book, {required bool bookmarked}) async {
-    if (!book.isWord ||
+    if (!book.needsPreview ||
         bookmarked ||
         await File(marker(book.filePath)).exists()) {
       return false;

@@ -10,7 +10,7 @@ import 'word_preview.dart';
 class FileStorageService {
   static final previews = WordPreview((source, output) async {
     await const MethodChannel('ouli/pdf_open')
-        .invokeMethod<void>('renderWord', {'path': source, 'output': output});
+        .invokeMethod<void>('renderOffice', {'path': source, 'output': output});
   });
 
   Future<Directory> _documents() => getApplicationDocumentsDirectory();
@@ -24,7 +24,7 @@ class FileStorageService {
 
     try {
       await File(sourcePath).copy(savedPath);
-      if (_word(savedPath)) {
+      if (_needsPreview(savedPath)) {
         await previews.create(savedPath);
       }
       return savedPath;
@@ -34,8 +34,12 @@ class FileStorageService {
     }
   }
 
-  bool _word(String path) =>
-      const {'.doc', '.docx'}.contains(p.extension(path).toLowerCase());
+  bool _needsPreview(String path) => const {
+    '.doc',
+    '.docx',
+    '.pptx',
+    '.ppsx',
+  }.contains(p.extension(path).toLowerCase());
 
   Future<bool> exists(String path) => File(path).exists();
 
@@ -47,7 +51,7 @@ class FileStorageService {
   Future<int> sizeOf(String path) => File(path).length();
 
   Future<void> deleteIfExists(String path) async {
-    if (_word(path)) {
+    if (_needsPreview(path)) {
       await deleteIfExists('$path.pdf');
       await deleteIfExists(WordPreview.marker(path));
       await deleteIfExists('$path.partial.pdf');

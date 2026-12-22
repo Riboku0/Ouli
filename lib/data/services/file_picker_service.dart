@@ -14,6 +14,8 @@ class FilePickerService {
     'pdf',
     'doc',
     'docx',
+    'pptx',
+    'ppsx',
     'epub',
     'png',
     'jpg',
@@ -23,8 +25,15 @@ class FilePickerService {
   static const List<String> pdfOnly = ['pdf'];
   static const List<String> epubOnly = ['epub'];
 
-  // الكتب: PDF أو Word أو EPUB (المكتبة وشباتر المذاكرة)
-  static const List<String> books = ['pdf', 'doc', 'docx', 'epub'];
+  // الكتب: PDF أو Word أو PowerPoint أو EPUB (المكتبة وشباتر المذاكرة)
+  static const List<String> books = [
+    'pdf',
+    'doc',
+    'docx',
+    'pptx',
+    'ppsx',
+    'epub',
+  ];
 
   Future<List<SelectedFile>> pickLectureFiles({
     List<String> extensions = allowedExtensions,

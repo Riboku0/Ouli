@@ -80,7 +80,7 @@ abstract final class AppNavigator {
     );
   }
 
-  static Future<void> _upgradeWord(BuildContext context, Lecture book) async {
+  static Future<void> _upgradePreview(BuildContext context, Lecture book) async {
     final bookmarks = context.read<BookmarkRepository>();
     if (!bookmarks.isLoaded) await bookmarks.load();
     final previews = FileStorageService.previews;
@@ -106,7 +106,7 @@ abstract final class AppNavigator {
       final cache = Directory('${dir.path}/quickstudy_ocr/${book.id}');
       if (await cache.exists()) await cache.delete(recursive: true);
     } catch (error) {
-      debugPrint('Word preview upgrade failed: $error');
+      debugPrint('Office preview upgrade failed: $error');
       if (context.mounted) {
         final ar = AppStrings.of(context).isArabic;
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -158,8 +158,8 @@ abstract final class AppNavigator {
 
     // العارض يفتح PDF فقط (رفع الصور أُلغي، والعارض القديم حُذف)
     if (!lecture.usesPdfReader) return;
-    if (lecture.isWord) {
-      await _upgradeWord(context, lecture);
+    if (lecture.needsPreview) {
+      await _upgradePreview(context, lecture);
       if (!context.mounted) return;
     }
 
